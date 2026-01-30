@@ -169,8 +169,10 @@ public abstract class RaidCrystalBlock extends BaseEntityBlock {
             }
             else if (!CobblemonRaidDens.TIER_CONFIG.get(boss.getTier()).allRequireUniqueKey()) blockEntity.setOpen();
         }
-        else if (CobblemonRaidDens.TIER_CONFIG.get(boss.getTier()).requiresKey() && !RaidUtils.isRaidDenKey(itemStack)) {
-            player.sendSystemMessage(ComponentUtils.getSystemMessage("message.cobblemonraiddens.raid.no_key"));
+        
+        else if (CobblemonRaidDens.TIER_CONFIG.get(boss.getTier()).requiresKey()
+                && !RaidUtils.isCorrectRaidKey(itemStack, key.item())) {
+            player.displayClientMessage(ComponentUtils.getSystemMessage(Component.translatable("message.cobblemonraiddens.raid.no_key"), true));
             return false;
         }
         return true;

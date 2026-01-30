@@ -19,6 +19,8 @@ import com.necro.raid.dens.common.raids.helpers.RaidHelper;
 import com.necro.raid.dens.common.raids.helpers.RaidJoinHelper;
 import com.necro.raid.dens.common.raids.helpers.RaidRegionHelper;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -39,6 +41,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -169,6 +172,19 @@ public class RaidUtils {
 
     public static boolean isRaidDenKey(ItemStack itemStack) {
         return itemStack.is(ItemTags.RAID_DEN_KEY) || itemStack.getOrDefault(ModComponents.RAID_DEN_KEY.value(), false);
+    }
+
+    public static boolean isCorrectRaidKey(ItemStack itemStack, Optional<ResourceLocation> bossKey) {
+        // Si le boss définit une clé spécifique (ex: raid_den_keys:raid_den_key_t5)
+        if (bossKey != null && bossKey.isPresent()) {
+            ResourceLocation heldItemId =
+                    BuiltInRegistries.ITEM.getKey(itemStack.getItem());
+
+            return heldItemId.equals(bossKey.get());
+        }
+
+        // Sinon, fallback : clé générique (tag / component)
+        return isRaidDenKey(itemStack);
     }
 
     public static boolean isRaidDimension(Level level) {
