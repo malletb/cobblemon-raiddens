@@ -158,25 +158,96 @@ public abstract class RaidCrystalBlock extends BaseEntityBlock {
         return true;
     }
 
+    private static void dbg(String msg) {
+        System.out.println("[CobblemonRaidDens|DBG] " + msg);
+    }
+
     private boolean handleKey(Player player, RaidCrystalBlockEntity blockEntity, ItemStack itemStack) {
         RaidBoss boss = blockEntity.getRaidBoss();
         UniqueKeyAdapter key = boss.getKey();
-        if (!key.isEmpty()) {
-            if (blockEntity.isOpen()) return true;
-            else if (!key.matches(itemStack)) {
-                player.sendSystemMessage(Component.translatable("message.cobblemonraiddens.raid.no_unique_key", key.item().split(":")[1]).withStyle(ChatFormatting.GRAY).withStyle(ChatFormatting.ITALIC));
+
+        String playerName = player.getName().getString();
+        String tierStr = String.valueOf(boss.getTier());
+        String itemId = String.valueOf(itemStack.getItem()); // fallback
+        try {
+            itemId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(itemStack.getItem()).toString();
+        } catch (Throwable ignored) {}
+
+        dbg("---- handleKey() ----");
+        dbg("player=" + playerName
+                + " tier=" + tierStr
+                + " blockOpen=" + blockEntity.isOpen()
+                + " item=" + itemId
+                + " count=" + itemStack.getCount());
+
+        boolean keyEmpty = key.isEmpty();
+        dbg("boss.uniqueKey.isEmpty() = " + keyEmpty);
+
+        // --- Branche Unique Key ---
+        if (!keyEmpty) {
+            dbg("BRANCH: uniqueKey");
+
+            if (blockEntity.isOpen()) {
+                dbg("block already open -> return true");
+                return true;
+            }
+
+            boolean matches = key.matches(itemStack);
+            dbg("uniqueKey.matches(itemStack) = " + matches);
+
+            if (!matches) {
+                String bossKeyItem = "unknown";
+                try { bossKeyItem = key.item(); } catch (Throwable ignored) {}
+                dbg("FAIL uniqueKey mismatch. bossKey=" + bossKeyItem);
+
+                player.sendSystemMessage(
+                        Component.translatable(
+                                "message.cobblemonraiddens.raid.no_unique_key",
+                                bossKeyItem.contains(":") ? bossKeyItem.split(":")[1] : bossKeyItem
+                        ).withStyle(ChatFormatting.GRAY).withStyle(ChatFormatting.ITALIC)
+                );
                 return false;
             }
-            else if (!CobblemonRaidDens.TIER_CONFIG.get(boss.getTier()).allRequireUniqueKey()) blockEntity.setOpen();
+
+            boolean allReqUnique = CobblemonRaidDens.TIER_CONFIG.get(boss.getTier()).allRequireUniqueKey();
+            dbg("tierConfig.allRequireUniqueKey() = " + allReqUnique);
+
+            if (!allReqUnique) {
+                dbg("tier does NOT require unique key for everyone -> blockEntity.setOpen()");
+                blockEntity.setOpen();
+            } else {
+                dbg("tier requires unique key for everyone -> not force-opening here");
+            }
+
+            dbg("PASS uniqueKey -> return true");
+            return true;
         }
-        
-        else if (CobblemonRaidDens.TIER_CONFIG.get(boss.getTier()).requiresKey()
-                && !RaidUtils.isCorrectRaidKey(itemStack, key.item())) {
-            player.displayClientMessage(ComponentUtils.getSystemMessage(Component.translatable("message.cobblemonraiddens.raid.no_key"), true));
-            return false;
+
+        // --- Branche Tier Key ---
+        boolean requiresKey = CobblemonRaidDens.TIER_CONFIG.get(boss.getTier()).requiresKey();
+        dbg("BRANCH: tierKey (uniqueKey empty)");
+        dbg("tierConfig.requiresKey() = " + requiresKey);
+
+        if (requiresKey) {
+            boolean correct = RaidUtils.isCorrectRaidKey(itemStack, boss.getTier());
+            dbg("RaidUtils.isCorrectRaidKey(itemStack, tier) = " + correct);
+
+            if (!correct) {
+                dbg("FAIL tierKey -> display no_key + return false");
+                player.displayClientMessage(
+                        Component.translatable("message.cobblemonraiddens.raid.no_key"),
+                        true
+                );
+                return false;
+            }
+        } else {
+            dbg("tier does NOT require a key -> skipping tierKey check");
         }
+
+        dbg("PASS tierKey/none -> return true");
         return true;
     }
+
 
     @Override
     protected void onRemove(@NotNull BlockState blockState, Level level, @NotNull BlockPos blockPos, @NotNull BlockState blockState2, boolean bl) {

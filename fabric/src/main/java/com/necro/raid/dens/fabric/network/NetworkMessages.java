@@ -51,8 +51,8 @@ public class NetworkMessages {
             NetworkMessages.sendPacketToPlayer(player, new JoinRaidPacket(isJoining));
         RaidDenNetworkMessages.REQUEST_PACKET = (player, name) ->
             NetworkMessages.sendPacketToPlayer(player, new RequestPacket(name));
-        RaidDenNetworkMessages.REWARD_PACKET = (player, isCatchable, pokemon) ->
-            NetworkMessages.sendPacketToPlayer(player, new RewardPacket(isCatchable, pokemon));
+        RaidDenNetworkMessages.REWARD_PACKET = (player, isCatchable, pokemon, chance) ->
+            NetworkMessages.sendPacketToPlayer(player, new RewardPacket(isCatchable, pokemon, chance));
         RaidDenNetworkMessages.RESIZE = (level, entity, scale) ->
             NetworkMessages.sendPacketToLevel(level, new ResizePacket(entity.getId(), scale));
         RaidDenNetworkMessages.RAID_ASPECT = (player, entity) ->

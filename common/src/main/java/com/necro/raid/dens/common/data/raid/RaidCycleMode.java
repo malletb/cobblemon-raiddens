@@ -11,7 +11,8 @@ public enum RaidCycleMode implements StringRepresentable {
     LOCK_TIER("lock_tier", true, false),
     LOCK_TYPE("lock_type", false, true),
     ALL("all", false, false),
-    CONFIG("config", true, true);
+    CONFIG("config", true, true),
+    DESTROY("destroy", false, false);
 
     private final String id;
     private final boolean lockTier;

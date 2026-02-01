@@ -1,3 +1,4 @@
+
 package com.necro.raid.dens.common.raids;
 
 import com.necro.raid.dens.common.blocks.entity.RaidCrystalBlockEntity;

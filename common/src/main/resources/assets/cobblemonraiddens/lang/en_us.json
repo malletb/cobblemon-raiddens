@@ -156,5 +156,9 @@
     "text.autoconfig.cobblemonraiddens/client.option.raid_popup_x": "Raid Popup X (%)",
     "text.autoconfig.cobblemonraiddens/client.option.raid_popup_y": "Raid Popup Y (%)",
     "text.autoconfig.cobblemonraiddens/client.option.raid_status_x": "Raid Status X (%)",
-    "text.autoconfig.cobblemonraiddens/client.option.raid_status_y": "Raid Status Y (%)"
+    "text.autoconfig.cobblemonraiddens/client.option.raid_status_y": "Raid Status Y (%)",
+    "message.cobblemonraiddens.reward.capture_failed": "The capture failed!",
+    "message.cobblemonraiddens.reward.capture_already_tried": "You have already attempted a capture.",
+    "message.cobblemonraiddens.reward.not_catchable": "This Pokémon cannot be captured.",
+    "screen.cobblemonraiddens.reward.capture_chance": "Capture chance: %s%%"
 }

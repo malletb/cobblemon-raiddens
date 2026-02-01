@@ -7,6 +7,7 @@ import com.cobblemon.mod.common.api.events.drops.LootDroppedEvent;
 import com.cobblemon.mod.common.api.events.entity.SpawnEvent;
 import com.cobblemon.mod.common.api.events.pokemon.ShinyChanceCalculationEvent;
 import com.cobblemon.mod.common.api.pokemon.status.Statuses;
+import com.cobblemon.mod.common.battles.ActiveBattlePokemon;
 import com.cobblemon.mod.common.battles.pokemon.BattlePokemon;
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity;
 import com.necro.raid.dens.common.advancements.RaidDenCriteriaTriggers;
@@ -33,6 +34,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 
 public class CobblemonRaidDens {
     public static final String MOD_ID = "cobblemonraiddens";
@@ -81,19 +83,66 @@ public class CobblemonRaidDens {
         Statuses.registerStatus(new ShieldStatus());
 
         CobblemonEvents.BATTLE_FLED.subscribe(Priority.NORMAL, event -> {
-            raidFailEvent(event.getBattle());
+            PokemonBattle battle = event.getBattle();
+
+            RaidInstance raid = null;
+            try { raid = ((IRaidBattle) battle).crd_getRaidBattle(); } catch (Exception ignored) {}
+            if (raid == null) return Unit.INSTANCE;
+
+            // Ne pas considérer "fled" comme un fail automatique en raid (ça peut être un close normal)
             return Unit.INSTANCE;
         });
+
         CobblemonEvents.BATTLE_VICTORY.subscribe(Priority.NORMAL, event -> {
-            BattlePokemon battlePokemon = event.getLosers().getFirst().getActivePokemon().getFirst().getBattlePokemon();
-            if (battlePokemon != null && battlePokemon.getEffectedPokemon().getOwnerPlayer() != null) return Unit.INSTANCE;
-            raidFailEvent(event.getBattle());
+            PokemonBattle battle = event.getBattle();
+
+            RaidInstance raid;
+            try {
+                raid = ((IRaidBattle) battle).crd_getRaidBattle();
+            } catch (Exception e) {
+                return Unit.INSTANCE;
+            }
+            if (raid == null) return Unit.INSTANCE;
+
+            boolean playerWon = event.getWinners().stream()
+                    .flatMap(side -> side.getActivePokemon().stream())
+                    .map(ActiveBattlePokemon::getBattlePokemon)
+                    .filter(Objects::nonNull)
+                    .anyMatch(bp ->
+                            bp.getEffectedPokemon() != null &&
+                                    bp.getEffectedPokemon().getOwnerPlayer() != null
+                    );
+
+            boolean playerLost = event.getLosers().stream()
+                    .flatMap(side -> side.getActivePokemon().stream())
+                    .map(ActiveBattlePokemon::getBattlePokemon)
+                    .filter(Objects::nonNull)
+                    .anyMatch(bp ->
+                            bp.getEffectedPokemon() != null &&
+                                    bp.getEffectedPokemon().getOwnerPlayer() != null
+                    );
+
+            CobblemonRaidDens.LOGGER.info("[CRD] BATTLE_VICTORY raid={} playerWon={} playerLost={}",
+                    raid.getRaidBoss() != null ? raid.getRaidBoss().getTier() : "null",
+                    playerWon, playerLost
+            );
+
+            if (playerWon) {
+                CobblemonRaidDens.LOGGER.info("[CRD] -> stopRaid(SUCCESS)");
+                raid.stopRaid(true);
+            } else if (playerLost) {
+                CobblemonRaidDens.LOGGER.info("[CRD] -> stopRaid(FAILED)");
+                raid.stopRaid(false);
+            } else {
+                // cas bizarre : on ne sait pas qui a gagné -> on ne touche pas
+                CobblemonRaidDens.LOGGER.warn("[CRD] Victory event but no player found in winners/losers - ignoring");
+            }
+
             return Unit.INSTANCE;
         });
-        CobblemonEvents.LOOT_DROPPED.subscribe(Priority.HIGHEST, event -> {
-            cancelLootDrops(event);
-            return Unit.INSTANCE;
-        });
+
+
+
         CobblemonEvents.SHINY_CHANCE_CALCULATION.subscribe(Priority.HIGHEST, event -> {
             setRaidShinyRate(event);
             return Unit.INSTANCE;
@@ -111,6 +160,11 @@ public class CobblemonRaidDens {
 
     @SuppressWarnings("ConstantConditions")
     private static void raidFailEvent(PokemonBattle battle) {
+        CobblemonRaidDens.LOGGER.error("[CRD] raidFailEvent CALLED! battle={}", battle);
+
+        // Print stack trace to see caller
+        new Exception("[CRD] raidFailEvent stacktrace").printStackTrace();
+
         try {
             RaidInstance raid = ((IRaidBattle) battle).crd_getRaidBattle();
             if (raid != null) raid.removePlayer(battle);

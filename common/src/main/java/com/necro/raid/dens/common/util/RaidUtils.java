@@ -10,6 +10,7 @@ import com.necro.raid.dens.common.blocks.BlockTags;
 import com.necro.raid.dens.common.blocks.entity.RaidCrystalBlockEntity;
 import com.necro.raid.dens.common.components.ModComponents;
 import com.necro.raid.dens.common.data.dimension.RaidRegion;
+import com.necro.raid.dens.common.data.raid.RaidTier;
 import com.necro.raid.dens.common.dimensions.ModDimensions;
 import com.necro.raid.dens.common.items.ItemTags;
 import com.necro.raid.dens.common.network.RaidDenNetworkMessages;
@@ -19,16 +20,21 @@ import com.necro.raid.dens.common.raids.helpers.RaidHelper;
 import com.necro.raid.dens.common.raids.helpers.RaidJoinHelper;
 import com.necro.raid.dens.common.raids.helpers.RaidRegionHelper;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
@@ -38,12 +44,15 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 public class RaidUtils {
     private static final Set<String> POKEMON_BLACKLIST = new HashSet<>();
@@ -130,61 +139,95 @@ public class RaidUtils {
     }
 
     public static void leaveRaid(Player player) {
+        // Côté client HUD/overlay
         RaidDenNetworkMessages.JOIN_RAID.accept((ServerPlayer) player, false);
 
         RaidJoinHelper.Participant participant = RaidJoinHelper.getParticipant(player);
         if (participant == null) return;
+
         UUID raid = participant.raid();
 
-        RaidRegion region = RaidRegionHelper.getRegion(raid);
-        if (region == null) {
-            leaveRaidFallback(player);
-            return;
+        try {
+            RaidRegion region = RaidRegionHelper.getRegion(raid);
+            if (region == null) {
+                leaveRaidFallback(player);
+                return;
+            }
+
+            ServerLevel raidLevel = ModDimensions.getRaidDimension(player.getServer());
+            if (raidLevel == null) {
+                leaveRaidFallback(player);
+                return;
+            }
+
+            RaidInstance instance = RaidHelper.ACTIVE_RAIDS.get(raid);
+            if (instance == null) {
+                leaveRaidFallback(player);
+                return;
+            }
+
+            // ✅ IMPORTANT : si le raid a déjà commencé, on retire juste le joueur de l'instance
+            // et on laisse la logique du raid gérer l'échec / fin si besoin.
+            if (instance.getRaidState() != RaidState.NOT_STARTED) {
+                instance.removePlayer((ServerPlayer) player);
+                return;
+            }
+
+            // --- logique originale : raid pas démarré, on essaye de fermer le raid si plus personne ---
+            int players = raidLevel.getEntitiesOfClass(Player.class, region.bound(),
+                    p -> RaidJoinHelper.isParticipating(p, false)).size();
+            if (players > (isRaidDimension(player.level()) ? 1 : 0)) return;
+
+            int items = raidLevel.getEntitiesOfClass(ItemEntity.class, region.bound()).size();
+            if (items > 0 && isRaidDimension(player.level())) return;
+
+            instance.removePlayer((ServerPlayer) player);
+            instance.closeRaid(player.getServer());
+
+            PokemonEntity entity = instance.getBossEntity();
+            if (!entity.isRemoved()) ((IRaidAccessor) entity).crd_flagForRemoval();
         }
-
-        ServerLevel level = ModDimensions.getRaidDimension(player.getServer());
-        if (level == null) return;
-
-        RaidInstance instance = RaidHelper.ACTIVE_RAIDS.get(raid);
-        if (instance == null) {
-            leaveRaidFallback(player);
-            return;
+        finally {
+            // ✅ CLEANUP GARANTI : plus jamais bloqué en "hosting"
+            RaidHelper.removeRequests(player.getUUID());
+            RaidJoinHelper.removeParticipant(player);
         }
-        else if (instance.getRaidState() != RaidState.NOT_STARTED) return;
-
-        int players = level.getEntitiesOfClass(Player.class, region.bound(), p -> RaidJoinHelper.isParticipating(p, false)).size();
-        if (players > (isRaidDimension(player.level()) ? 1 : 0)) return;
-
-        int items = level.getEntitiesOfClass(ItemEntity.class, region.bound()).size();
-        if (items > 0 && isRaidDimension(player.level())) return;
-
-        instance.removePlayer((ServerPlayer) player);
-        instance.closeRaid(player.getServer());
-
-        PokemonEntity entity = instance.getBossEntity();
-        if (!entity.isRemoved()) ((IRaidAccessor) entity).crd_flagForRemoval();
     }
+
 
     private static void leaveRaidFallback(Player player) {
         RaidHelper.removeRequests(player.getUUID());
         RaidJoinHelper.removeParticipant(player);
     }
 
-    public static boolean isRaidDenKey(ItemStack itemStack) {
-        return itemStack.is(ItemTags.RAID_DEN_KEY) || itemStack.getOrDefault(ModComponents.RAID_DEN_KEY.value(), false);
-    }
+    private static final Logger LOGGER = LoggerFactory.getLogger("CobblemonRaidDens|DBG");
 
-    public static boolean isCorrectRaidKey(ItemStack itemStack, Optional<ResourceLocation> bossKey) {
-        // Si le boss définit une clé spécifique (ex: raid_den_keys:raid_den_key_t5)
-        if (bossKey != null && bossKey.isPresent()) {
-            ResourceLocation heldItemId =
-                    BuiltInRegistries.ITEM.getKey(itemStack.getItem());
+    public static boolean isCorrectRaidKey(ItemStack stack, RaidTier tier) {
+        if (stack.isEmpty()) return false;
 
-            return heldItemId.equals(bossKey.get());
-        }
+        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        if (itemId == null) return false;
 
-        // Sinon, fallback : clé générique (tag / component)
-        return isRaidDenKey(itemStack);
+        String tierNum = switch (tier) {
+            case TIER_ONE -> "1";
+            case TIER_TWO -> "2";
+            case TIER_THREE -> "3";
+            case TIER_FOUR -> "4";
+            case TIER_FIVE -> "5";
+            case TIER_SIX -> "6";
+            case TIER_SEVEN -> "7";
+        };
+
+        String expected = "raid_den_keys:raid_den_key_t" + tierNum;
+        boolean match = itemId.toString().equals(expected);
+
+        System.out.println("[CobblemonRaidDens|DBG] isCorrectRaidKey DIRECT "
+                + "item=" + itemId
+                + " expected=" + expected
+                + " -> " + match
+        );
+
+        return match;
     }
 
     public static boolean isRaidDimension(Level level) {

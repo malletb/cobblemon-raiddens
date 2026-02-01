@@ -30,6 +30,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -103,6 +104,14 @@ public abstract class RaidCrystalBlockEntity extends BlockEntity implements GeoB
     public void generateRaidBoss(Level level, BlockPos blockPos, BlockState blockState) {
         RaidCycleMode cycleMode = blockState.getValue(RaidCrystalBlock.CYCLE_MODE);
         ResourceLocation bossLocation = null;
+
+        if (cycleMode == RaidCycleMode.DESTROY) {
+            if (!(level instanceof ServerLevel serverLevel)) return;
+            serverLevel.setBlock(blockPos, Blocks.AIR.defaultBlockState(), 3);
+            this.inactiveTicks = 0;
+            this.lastReset = level.getGameTime();
+            return;
+        }
 
         if (cycleMode == RaidCycleMode.NONE) return;
 
@@ -248,6 +257,17 @@ public abstract class RaidCrystalBlockEntity extends BlockEntity implements GeoB
         else if (!this.getBlockState().getValue(RaidCrystalBlock.CAN_RESET)) return 0;
         else if (CobblemonRaidDens.CONFIG.reset_time <= 0) return 0;
         return CobblemonRaidDens.CONFIG.reset_time * 20L - (this.getLevel().getGameTime() - this.lastReset);
+    }
+
+    public static String formatTicksToHMS(long ticks) {
+        if (ticks <= 0) return "00:00:00";
+        long totalSeconds = ticks / 20L;
+
+        long h = totalSeconds / 3600;
+        long m = (totalSeconds % 3600) / 60;
+        long s = totalSeconds % 60;
+
+        return String.format("%02d:%02d:%02d", h, m, s);
     }
 
     public boolean isOpen() {

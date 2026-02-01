@@ -124,53 +124,104 @@ public enum RaidCrystalComponents implements IBlockComponentProvider, IServerDat
         int catches = raidBoss.getMaxCatches();
         if (catches == 0) tooltip.add(helper.text(Component.translatable("jade.cobblemonraiddens.not_catchable").withStyle(ChatFormatting.ITALIC).withStyle(ChatFormatting.GRAY)).scale(0.5f));
         else if (catches > 0) tooltip.add(helper.text(Component.translatable("jade.cobblemonraiddens.max_catches", catches).withStyle(ChatFormatting.ITALIC).withStyle(ChatFormatting.GRAY)).scale(0.5f));
+
+        long ticks = Math.max(0, raidCrystal.getTicksUntilNextReset());
+        String time = this.formatTicks(ticks);
+
+        String label = "Resets in: ";
+        String mode = blockState.getValue(RaidCrystalBlock.CYCLE_MODE).getSerializedName();
+        if ("destroy".equalsIgnoreCase(mode)) label = "Despawns in: ";
+
+        tooltip.add(Component.literal(label + time).withStyle(ChatFormatting.GRAY));
     }
 
     @Override
     public void appendTooltip(ITooltip tooltip, BlockAccessor accessor, IPluginConfig config) {
+
+        // Debug (tu pourras enlever plus tard)
+        tooltip.add(Component.literal("serverConnected:" + accessor.isServerConnected())
+                .withStyle(ChatFormatting.DARK_GRAY));
+
+        // Si Jade n'a pas de lien serveur -> fallback client
         if (!accessor.isServerConnected()) {
             this.appendTooltipClient(tooltip, accessor);
             return;
         }
 
-        CompoundTag serverData = accessor.getServerData();
-        if (!serverData.contains("raid_boss")) return;
-        MutableComponent component = Component.translatable(serverData.getString("raid_boss"));
+        final CompoundTag serverData = accessor.getServerData();
+        final BlockState blockState = accessor.getBlockState();
+        final IElementHelper helper = IElementHelper.get();
+
+        // Si jamais les données serveur ne contiennent pas ce qu'on attend, fallback client
+        // (ça arrive si appendServerData ne s'exécute pas, ou si le BE n'est pas là)
+        if (!serverData.contains("raid_boss")) {
+            this.appendTooltipClient(tooltip, accessor);
+            return;
+        }
+
+        // ---------- Ligne 1 : Boss | Feature | Stars ----------
+        MutableComponent line1 = Component.translatable(serverData.getString("raid_boss"));
 
         if (serverData.contains("raid_feature")) {
-            component.append(" | ").append(Component.translatable(serverData.getString("raid_feature")));
+            line1.append(" | ").append(Component.translatable(serverData.getString("raid_feature")));
         }
 
-        BlockState blockState = accessor.getBlockState();
         RaidTier tier = blockState.getValue(RaidCrystalBlock.RAID_TIER);
-        component.append(" | ").append(tier.getStars());
-        tooltip.add(component, this.getUid());
+        line1.append(" | ").append(tier.getStars());
+        tooltip.add(line1, this.getUid());
 
+        // ---------- Icône type ----------
         RaidType type = blockState.getValue(RaidCrystalBlock.RAID_TYPE);
-        IElementHelper helper = IElementHelper.get();
         List<IElement> elements = new ArrayList<>();
         elements.add(helper.text(Component.literal(" ")));
-        if (type != RaidType.STELLAR){
+
+        if (type != RaidType.STELLAR) {
             elements.add(this.getElementalTypeIcon(type));
             tooltip.append(0, elements);
-        }
-        else if (ModCompat.MEGA_SHOWDOWN.isLoaded()) {
+        } else if (ModCompat.MEGA_SHOWDOWN.isLoaded()) {
             elements.add(this.getTeraTypeIcon(type));
             tooltip.append(0, elements);
         }
 
-        MutableComponent component1 = Component.empty();
-        if (serverData.contains("player_count")) {
-            component1.append(Component.translatable("jade.cobblemonraiddens.player_count", serverData.getInt("player_count")));
-            component1.append(" | ");
-        }
-        if (serverData.contains("next_reset")) component1.append(serverData.getString("next_reset"));
-        if (!component1.equals(Component.empty())) tooltip.add(component1);
+        // ---------- Ligne 2 : Players | Timer ----------
+        MutableComponent line2 = Component.empty();
+        boolean hasAnything = false;
 
+        if (serverData.contains("player_count")) {
+            line2.append(Component.translatable("jade.cobblemonraiddens.player_count", serverData.getInt("player_count")));
+            hasAnything = true;
+        }
+
+        if (serverData.contains("next_reset")) {
+            if (hasAnything) line2.append(" | ");
+
+            String label = "Resets in: ";
+            if (serverData.contains("cycle_mode")) {
+                String mode = serverData.getString("cycle_mode");
+                if ("destroy".equalsIgnoreCase(mode)) {
+                    label = "Despawns in: ";
+                }
+            }
+
+            line2.append(Component.literal(label + serverData.getString("next_reset"))
+                    .withStyle(ChatFormatting.GRAY));
+            hasAnything = true;
+        }
+
+        if (hasAnything) {
+            tooltip.add(line2);
+        }
+
+        // ---------- Ligne catch ----------
         if (serverData.contains("max_catches")) {
             int catches = serverData.getInt("max_catches");
-            if (catches == 0) tooltip.add(helper.text(Component.translatable("jade.cobblemonraiddens.not_catchable").withStyle(ChatFormatting.ITALIC).withStyle(ChatFormatting.GRAY)).scale(0.5f));
-            else tooltip.add(helper.text(Component.translatable("jade.cobblemonraiddens.max_catches", catches).withStyle(ChatFormatting.ITALIC).withStyle(ChatFormatting.GRAY)).scale(0.5f));
+            if (catches == 0) {
+                tooltip.add(helper.text(Component.translatable("jade.cobblemonraiddens.not_catchable")
+                        .withStyle(ChatFormatting.ITALIC, ChatFormatting.GRAY)).scale(0.5f));
+            } else {
+                tooltip.add(helper.text(Component.translatable("jade.cobblemonraiddens.max_catches", catches)
+                        .withStyle(ChatFormatting.ITALIC, ChatFormatting.GRAY)).scale(0.5f));
+            }
         }
     }
 
@@ -178,21 +229,41 @@ public enum RaidCrystalComponents implements IBlockComponentProvider, IServerDat
     public void appendServerData(CompoundTag compoundTag, BlockAccessor accessor) {
         BlockEntity blockEntity = accessor.getBlockEntity();
         if (!(blockEntity instanceof RaidCrystalBlockEntity raidCrystal)) return;
+
+        // ✅ Toujours envoyer ces infos (même si boss null)
+        compoundTag.putString("cycle_mode",
+                raidCrystal.getBlockState().getValue(RaidCrystalBlock.CYCLE_MODE).getSerializedName());
+
+        long ticksRemaining = Math.max(0, raidCrystal.getTicksUntilNextReset());
+        compoundTag.putString("next_reset", this.formatTicks(ticksRemaining));
+
+        if (raidCrystal.getPlayerCount() > 0) {
+            compoundTag.putInt("player_count", raidCrystal.getPlayerCount());
+        }
+
+        // ✅ Infos boss seulement si dispo
         RaidBoss raidBoss = raidCrystal.getRaidBoss();
         if (raidBoss == null) return;
         if (raidBoss.getDisplaySpecies() == null) raidBoss.createDisplayAspects();
 
         Species species = raidBoss.getDisplaySpecies();
-        String translatable = String.format("%s.species.%s.name", species.getResourceIdentifier().getNamespace(), species.showdownId());
+        String translatable = String.format(
+                "%s.species.%s.name",
+                species.getResourceIdentifier().getNamespace(),
+                species.showdownId()
+        );
+
         compoundTag.putString("raid_boss", translatable);
         compoundTag.putString("raid_feature", raidBoss.getFeature().getTranslatable());
 
         compoundTag.putString("boss_species", species.getResourceIdentifier().toString());
+
         ListTag bossAspects = new ListTag();
         for (String aspect : raidBoss.getDisplayAspects()) {
             if (aspect == null) continue;
             bossAspects.add(StringTag.valueOf(aspect));
         }
+
         for (SpeciesFeature form : raidBoss.getRaidForm()) {
             String aspect;
             if (form instanceof StringSpeciesFeature) aspect = ((StringSpeciesFeature) form).getValue();
@@ -200,12 +271,14 @@ public enum RaidCrystalComponents implements IBlockComponentProvider, IServerDat
             else continue;
             bossAspects.add(StringTag.valueOf(aspect));
         }
+
         compoundTag.put("boss_aspects", bossAspects);
 
-        if (raidCrystal.getPlayerCount() > 0) compoundTag.putInt("player_count", raidCrystal.getPlayerCount());
-        if (raidCrystal.getTicksUntilNextReset() > 0) compoundTag.putString("next_reset", this.formatTicks(raidCrystal.getTicksUntilNextReset()));
-        if (raidBoss.getMaxCatches() >= 0) compoundTag.putInt("max_catches", raidBoss.getMaxCatches());
+        if (raidBoss.getMaxCatches() >= 0) {
+            compoundTag.putInt("max_catches", raidBoss.getMaxCatches());
+        }
     }
+
 
     private String formatTicks(long ticks) {
         int totalSeconds = (int) ticks / 20;

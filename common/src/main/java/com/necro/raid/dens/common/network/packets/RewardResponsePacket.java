@@ -2,8 +2,8 @@ package com.necro.raid.dens.common.network.packets;
 
 import com.necro.raid.dens.common.CobblemonRaidDens;
 import com.necro.raid.dens.common.network.ServerPacket;
-import com.necro.raid.dens.common.raids.helpers.RaidHelper;
 import com.necro.raid.dens.common.raids.RewardHandler;
+import com.necro.raid.dens.common.raids.helpers.RaidHelper;
 import com.necro.raid.dens.common.util.ComponentUtils;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -13,9 +13,11 @@ import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.NotNull;
 
 public record RewardResponsePacket(boolean catchPokemon) implements CustomPacketPayload, ServerPacket {
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CobblemonRaidDens.MOD_ID, "reward_response");
+    public static final ResourceLocation ID =
+            ResourceLocation.fromNamespaceAndPath(CobblemonRaidDens.MOD_ID, "reward_response");
     public static final Type<RewardResponsePacket> PACKET_TYPE = new Type<>(ID);
-    public static final StreamCodec<FriendlyByteBuf, RewardResponsePacket> CODEC = StreamCodec.ofMember(RewardResponsePacket::write, RewardResponsePacket::read);
+    public static final StreamCodec<FriendlyByteBuf, RewardResponsePacket> CODEC =
+            StreamCodec.ofMember(RewardResponsePacket::write, RewardResponsePacket::read);
 
     public void write(FriendlyByteBuf buf) {
         buf.writeBoolean(this.catchPokemon);
@@ -38,19 +40,47 @@ public record RewardResponsePacket(boolean catchPokemon) implements CustomPacket
             return;
         }
 
-        if (this.catchPokemon) this.getPokemon(handler, player);
-        else this.getItems(handler, player);
+        if (this.catchPokemon) {
+            handleCatch(handler, player);
+        } else {
+            handleItems(handler, player);
+        }
+
         handler.giveCurrency();
     }
 
-    private void getPokemon(RewardHandler handler, ServerPlayer player) {
-        if (handler.givePokemonToPlayer()) {
-            player.sendSystemMessage(ComponentUtils.getSystemMessage("message.cobblemonraiddens.reward.reward_pokemon"));
-            RaidHelper.REWARD_QUEUE.remove(player.getUUID());
+    private void handleCatch(RewardHandler handler, ServerPlayer player) {
+        RewardHandler.CaptureOutcome outcome = handler.attemptCapture();
+
+        switch (outcome) {
+            case SUCCESS -> {
+                player.sendSystemMessage(ComponentUtils.getSystemMessage("message.cobblemonraiddens.reward.reward_pokemon"));
+                RaidHelper.REWARD_QUEUE.remove(player.getUUID());
+            }
+            case FAIL -> {
+                player.sendSystemMessage(ComponentUtils.getSystemMessage("message.cobblemonraiddens.reward.capture_failed"));
+
+                // ✅ choix logique : si échec capture => tu reçois quand même les items (et 1 seule tentative)
+                if (handler.giveItemToPlayer()) {
+                    player.sendSystemMessage(ComponentUtils.getSystemMessage("message.cobblemonraiddens.reward.reward_item"));
+                }
+                RaidHelper.REWARD_QUEUE.remove(player.getUUID());
+            }
+            case NOT_CATCHABLE -> {
+                player.sendSystemMessage(ComponentUtils.getSystemMessage("message.cobblemonraiddens.reward.not_catchable"));
+                if (handler.giveItemToPlayer()) {
+                    player.sendSystemMessage(ComponentUtils.getSystemMessage("message.cobblemonraiddens.reward.reward_item"));
+                }
+                RaidHelper.REWARD_QUEUE.remove(player.getUUID());
+            }
+            case ALREADY_TRIED -> {
+                player.sendSystemMessage(ComponentUtils.getSystemMessage("message.cobblemonraiddens.reward.capture_already_tried"));
+                // on ne retire pas la queue ici, au cas où tu veux laisser l'UI répondre proprement
+            }
         }
     }
 
-    private void getItems(RewardHandler handler, ServerPlayer player) {
+    private void handleItems(RewardHandler handler, ServerPlayer player) {
         if (handler.giveItemToPlayer()) {
             player.sendSystemMessage(ComponentUtils.getSystemMessage("message.cobblemonraiddens.reward.reward_item"));
             RaidHelper.REWARD_QUEUE.remove(player.getUUID());

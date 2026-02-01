@@ -18,16 +18,36 @@ public class RaidConfig implements ConfigData {
     ));
     @Comment("How long in seconds until raid dens reset (Set to -1 for no resets). Default: 7200")
     public int reset_time = 7200;
-    @Comment("Whether the raid boss and raid tier changes between resets (Options: NONE, LOCK_BOTH, LOCK_TIER, LOCK_TYPE, ALL). Default: ALL")
-    public String cycle_mode = "ALL";
+    @Comment("Whether the raid boss and raid tier changes between resets (Options: NONE, LOCK_BOTH, LOCK_TIER, LOCK_TYPE, ALL, DESTROY). Default: DESTROY")
+    public String cycle_mode = "DESTROY";
     @Comment("Whether failed raids count towards the max clears. Default: false")
     public boolean max_clears_include_fails = false;
     @Comment("Whether the reward Pokemon attributes (IVs/Shiny/etc.) are synced between all players or rolled individually. Default: false")
-    public boolean sync_rewards = false;
+    public boolean sync_rewards = true;
     @Comment("Whether raid crystals can be broken. Default: true")
     public boolean can_break = true;
     @Comment("The reward distribution algorithm (RANDOM/DAMAGE/SURVIVOR). Default: RANDOM")
     public RewardDistribution reward_distribution = RewardDistribution.RANDOM;
     @Comment("The maximum number of players in a raid before shared supporting moves are disabled. Default: 4")
     public int max_players_for_support = 4;
+    @Comment("Capture chance (%) per raid tier. One attempt only.")
+    public Map<String, Integer> capture_chances = new HashMap<>(Map.of(
+            "TIER_ONE", 1,
+            "TIER_TWO", 40,
+            "TIER_THREE", 35,
+            "TIER_FOUR", 30,
+            "TIER_FIVE", 25,
+            "TIER_SIX", 20,
+            "TIER_SEVEN", 15
+    ));
+    public int getCaptureChance(String tierName) {
+        Integer value = capture_chances.get(tierName);
+        if (value == null) return 35; // fallback
+
+        // clamp 0..100
+        if (value < 0) return 0;
+        if (value > 100) return 100;
+        return value;
+    }
+
 }

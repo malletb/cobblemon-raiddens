@@ -18,7 +18,9 @@ public class CobblemonRaidDensFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         CobblemonRaidDensClient.init();
+
         NetworkMessages.registerS2CPackets();
+        NetworkMessages.init();
 
         ClientHud.init();
         FabricKeybinds.registerKeybinds();

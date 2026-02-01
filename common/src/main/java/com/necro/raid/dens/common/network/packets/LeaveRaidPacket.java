@@ -31,7 +31,21 @@ public record LeaveRaidPacket() implements CustomPacketPayload, ServerPacket {
     @Override
     public void handleServer(ServerPlayer player) {
         ServerLevel level = player.serverLevel();
+
+        // cleanup serveur
         RaidUtils.leaveRaid(player);
-        if (RaidUtils.isRaidDimension(level)) ((IRaidTeleporter) player).crd_returnHome();
+
+        // ✅ reset client (arrête fuite/spam + état "in raid" côté UI)
+        com.necro.raid.dens.common.network.RaidDenNetworkMessages.JOIN_RAID.accept(player, false);
+        // HOTFIX : libère le joueur côté "hosting/participating"
+        com.necro.raid.dens.common.raids.helpers.RaidJoinHelper.removeParticipant(player);
+
+        // ✅ sécurité : si un reward handler traîne
+        com.necro.raid.dens.common.raids.helpers.RaidHelper.REWARD_QUEUE.remove(player.getUUID());
+
+        // retour maison si dimension raid
+        if (RaidUtils.isRaidDimension(level)) {
+            ((IRaidTeleporter) player).crd_returnHome();
+        }
     }
 }
