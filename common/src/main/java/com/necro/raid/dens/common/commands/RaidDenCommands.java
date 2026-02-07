@@ -309,7 +309,7 @@ public class RaidDenCommands {
         if (cycleMode == null) cycleMode = blockState.getValue(RaidCrystalBlock.CYCLE_MODE);
 
         ResourceLocation bucket = null;
-        if (cycleMode == RaidCycleMode.BUCKET && location == null) {
+        if (cycleMode.isBucketMode() && location == null) {
             RaidBucket rBucket = blockEntity.getRaidBucket();
             if (rBucket != null) {
                 bucket = rBucket.getId();
@@ -330,7 +330,7 @@ public class RaidDenCommands {
         if (cycleMode == null) cycleMode = RaidCycleMode.fromString(CobblemonRaidDens.CONFIG.cycle_mode);
 
         ResourceLocation bucket = null;
-        if (cycleMode == RaidCycleMode.BUCKET && location == null) {
+        if (cycleMode.isBucketMode() && location == null) {
             bucket = RaidBucketRegistry.getRandomBucket(level.getRandom(), level.getBiome(blockPos));
             RaidBucket rBucket = RaidBucketRegistry.getBucket(bucket);
             if (rBucket != null) location = rBucket.getRandomRaidBoss(level.getRandom(), level);

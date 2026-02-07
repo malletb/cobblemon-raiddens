@@ -2,6 +2,7 @@ package com.necro.raid.dens.common.blocks.block;
 
 import com.necro.raid.dens.common.CobblemonRaidDens;
 import com.necro.raid.dens.common.blocks.entity.RaidCrystalBlockEntity;
+import com.necro.raid.dens.common.compat.ModCompat;
 import com.necro.raid.dens.common.dimensions.DimensionHelper;
 import com.necro.raid.dens.common.dimensions.ModDimensions;
 import com.necro.raid.dens.common.events.RaidEvents;
@@ -43,12 +44,25 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.EnumMap;
+
 public abstract class RaidCrystalBlock extends BaseEntityBlock {
     public static final EnumProperty<RaidType> RAID_TYPE = EnumProperty.create("raid_type", RaidType.class);
     public static final EnumProperty<RaidTier> RAID_TIER = EnumProperty.create("raid_tier", RaidTier.class);
     public static final BooleanProperty ACTIVE = BooleanProperty.create("is_active");
     public static final BooleanProperty CAN_RESET = BooleanProperty.create("can_reset");
     public static final EnumProperty<RaidCycleMode> CYCLE_MODE = EnumProperty.create("cycle_mode", RaidCycleMode.class);
+    private static final EnumMap<RaidTier, ResourceLocation> TIER_KEYS = new EnumMap<>(RaidTier.class);
+
+    static {
+        TIER_KEYS.put(RaidTier.TIER_ONE, ResourceLocation.parse("raid_den_keys:raid_den_key_t1"));
+        TIER_KEYS.put(RaidTier.TIER_TWO, ResourceLocation.parse("raid_den_keys:raid_den_key_t2"));
+        TIER_KEYS.put(RaidTier.TIER_THREE, ResourceLocation.parse("raid_den_keys:raid_den_key_t3"));
+        TIER_KEYS.put(RaidTier.TIER_FOUR, ResourceLocation.parse("raid_den_keys:raid_den_key_t4"));
+        TIER_KEYS.put(RaidTier.TIER_FIVE, ResourceLocation.parse("raid_den_keys:raid_den_key_t5"));
+        TIER_KEYS.put(RaidTier.TIER_SIX, ResourceLocation.parse("raid_den_keys:raid_den_key_t6"));
+        TIER_KEYS.put(RaidTier.TIER_SEVEN, ResourceLocation.parse("raid_den_keys:raid_den_key_t7"));
+    }
 
     public RaidCrystalBlock(Properties settings) {
         super(settings);
@@ -194,6 +208,21 @@ public abstract class RaidCrystalBlock extends BaseEntityBlock {
     private boolean handleKey(Player player, RaidCrystalBlockEntity blockEntity, ItemStack itemStack) {
         RaidBoss boss = blockEntity.getRaidBoss();
         String key = boss.getKey();
+        if (ModCompat.RAID_DEN_KEYS.isLoaded()) {
+            ResourceLocation tierKey = TIER_KEYS.get(boss.getTier());
+            if (tierKey != null) {
+                Item item = BuiltInRegistries.ITEM.get(tierKey);
+                if (item == Items.AIR) {
+                    player.sendSystemMessage(RaidHelper.getSystemMessage("message.cobblemonraiddens.raid.no_key"));
+                    return false;
+                }
+                if (!itemStack.is(item)) {
+                    player.sendSystemMessage(Component.translatable("message.cobblemonraiddens.raid.no_unique_key", item.getDefaultInstance().getHoverName()).withStyle(ChatFormatting.GRAY).withStyle(ChatFormatting.ITALIC));
+                    return false;
+                }
+                return true;
+            }
+        }
         if (!key.isEmpty()) {
             if (blockEntity.isOpen()) return true;
             else if (key.startsWith("#")) {

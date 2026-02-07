@@ -216,18 +216,13 @@ public class RaidInstance {
         int catches = this.raidBoss.getMaxCatches();
         List<ServerPlayer> success;
         List<ServerPlayer> failed;
-        if (catches < 0 || this.activePlayers.size() < catches) {
-            success = this.activePlayers;
-            failed = List.of();
-        }
-        else if (catches == 0) {
+        if (catches == 0) {
             success = List.of();
             failed = this.activePlayers;
         }
         else {
-            Collections.shuffle(this.activePlayers);
-            success = this.activePlayers.subList(0, catches);
-            failed = this.activePlayers.subList(catches, this.activePlayers.size());
+            success = this.activePlayers;
+            failed = List.of();
         }
 
         Pokemon cachedReward;

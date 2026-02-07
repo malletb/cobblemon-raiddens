@@ -5,7 +5,8 @@ public enum ModCompat {
     DISTANT_HORIZONS("distanthorizons"),
     MEGA_SHOWDOWN("mega_showdown"),
     RCT_API("rctapi"),
-    SIZE_VARIATIONS("cobblemonsizevariation");
+    SIZE_VARIATIONS("cobblemonsizevariation"),
+    RAID_DEN_KEYS("raid_den_keys");
 
     private final String modid;
     private boolean loaded;

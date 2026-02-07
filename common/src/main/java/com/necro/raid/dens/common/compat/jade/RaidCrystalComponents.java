@@ -25,6 +25,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -174,6 +175,86 @@ public enum RaidCrystalComponents implements IBlockComponentProvider, IServerDat
         }
     }
 
+    public void appendCompactTooltip(ITooltip tooltip, BlockAccessor accessor) {
+        if (!accessor.isServerConnected()) {
+            this.appendCompactTooltipClient(tooltip, accessor);
+            return;
+        }
+
+        CompoundTag serverData = accessor.getServerData();
+        if (!serverData.contains("raid_boss")) return;
+
+        MutableComponent header = Component.translatable(serverData.getString("raid_boss"));
+        if (serverData.contains("raid_feature")) {
+            header.append(" | ").append(Component.translatable(serverData.getString("raid_feature")));
+        }
+        BlockState blockState = accessor.getBlockState();
+        RaidTier tier = blockState.getValue(RaidCrystalBlock.RAID_TIER);
+        header.append(" | ").append(tier.getStars());
+        tooltip.add(header);
+
+        if (serverData.contains("next_reset")) {
+            tooltip.add(Component.literal(serverData.getString("next_reset")));
+        }
+        if (serverData.contains("destroy_in")) {
+            tooltip.add(Component.translatable("jade.cobblemonraiddens.destroy_in", serverData.getString("destroy_in")));
+        }
+
+        if (serverData.contains("max_catches")) {
+            int catches = serverData.getInt("max_catches");
+            IElementHelper helper = IElementHelper.get();
+            if (catches == 0) {
+                tooltip.add(helper.text(Component.translatable("jade.cobblemonraiddens.not_catchable").withStyle(ChatFormatting.ITALIC).withStyle(ChatFormatting.GRAY)).scale(0.5f));
+            }
+            else {
+                tooltip.add(helper.text(Component.translatable("jade.cobblemonraiddens.max_catches", catches).withStyle(ChatFormatting.ITALIC).withStyle(ChatFormatting.GRAY)).scale(0.5f));
+            }
+        }
+        if (serverData.contains("base_catch")) {
+            int baseCatch = serverData.getInt("base_catch");
+            baseCatch = Mth.clamp(baseCatch, 0, 100);
+            IElementHelper helper = IElementHelper.get();
+            tooltip.add(helper.text(Component.translatable("jade.cobblemonraiddens.base_catch", baseCatch).withStyle(ChatFormatting.ITALIC).withStyle(ChatFormatting.GRAY)).scale(0.5f));
+        }
+    }
+
+    private void appendCompactTooltipClient(ITooltip tooltip, BlockAccessor accessor) {
+        BlockEntity blockEntity = accessor.getBlockEntity();
+        if (!(blockEntity instanceof RaidCrystalBlockEntity raidCrystal)) return;
+        BlockState blockState = accessor.getBlockState();
+
+        if (RaidRegistry.REGISTRY == null) RaidRegistry.REGISTRY = raidCrystal.getLevel().registryAccess().registryOrThrow(RaidRegistry.RAID_BOSS_KEY);
+        RaidBoss raidBoss = RaidRegistry.REGISTRY.get(raidCrystal.getRaidBossLocation());
+        if (raidBoss == null) return;
+
+        RaidTier tier = blockState.getValue(RaidCrystalBlock.RAID_TIER);
+        RaidFeature feature = raidBoss.getFeature();
+
+        if (raidBoss.getDisplayAspects() == null) raidBoss.createDisplayAspects();
+
+        MutableComponent header = raidBoss.getDisplaySpecies().getTranslatedName();
+        header.append(" | ").append(Component.translatable(feature.getTranslatable()));
+        header.append(" | ").append(tier.getStars());
+        tooltip.add(header);
+
+        long nextReset = raidCrystal.getTicksUntilNextReset();
+        if (nextReset > 0) tooltip.add(Component.literal(this.formatTicks(nextReset)));
+        long destroyIn = raidCrystal.getTicksUntilDestroy();
+        if (destroyIn > 0) tooltip.add(Component.translatable("jade.cobblemonraiddens.destroy_in", this.formatTicks(destroyIn)));
+
+        int catches = raidBoss.getMaxCatches();
+        IElementHelper helper = IElementHelper.get();
+        if (catches == 0) {
+            tooltip.add(helper.text(Component.translatable("jade.cobblemonraiddens.not_catchable").withStyle(ChatFormatting.ITALIC).withStyle(ChatFormatting.GRAY)).scale(0.5f));
+        }
+        else if (catches > 0) {
+            tooltip.add(helper.text(Component.translatable("jade.cobblemonraiddens.max_catches", catches).withStyle(ChatFormatting.ITALIC).withStyle(ChatFormatting.GRAY)).scale(0.5f));
+        }
+        int baseCatch = CobblemonRaidDens.CONFIG.capture_chances.getOrDefault(raidBoss.getTier().name(), 0);
+        baseCatch = Mth.clamp(baseCatch, 0, 100);
+        tooltip.add(helper.text(Component.translatable("jade.cobblemonraiddens.base_catch", baseCatch).withStyle(ChatFormatting.ITALIC).withStyle(ChatFormatting.GRAY)).scale(0.5f));
+    }
+
     @Override
     public void appendServerData(CompoundTag compoundTag, BlockAccessor accessor) {
         BlockEntity blockEntity = accessor.getBlockEntity();
@@ -204,7 +285,10 @@ public enum RaidCrystalComponents implements IBlockComponentProvider, IServerDat
 
         if (raidCrystal.getPlayerCount() > 0) compoundTag.putInt("player_count", raidCrystal.getPlayerCount());
         if (raidCrystal.getTicksUntilNextReset() > 0) compoundTag.putString("next_reset", this.formatTicks(raidCrystal.getTicksUntilNextReset()));
+        if (raidCrystal.getTicksUntilDestroy() > 0) compoundTag.putString("destroy_in", this.formatTicks(raidCrystal.getTicksUntilDestroy()));
         if (raidBoss.getMaxCatches() >= 0) compoundTag.putInt("max_catches", raidBoss.getMaxCatches());
+        int baseCatch = CobblemonRaidDens.CONFIG.capture_chances.getOrDefault(raidBoss.getTier().name(), 0);
+        compoundTag.putInt("base_catch", Mth.clamp(baseCatch, 0, 100));
     }
 
     private String formatTicks(long ticks) {

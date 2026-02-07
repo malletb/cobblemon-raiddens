@@ -29,6 +29,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -67,6 +68,7 @@ public abstract class RaidCrystalBlockEntity extends BlockEntity implements GeoB
     private boolean queueClose;
 
     private long lastReset;
+    private long destroyAt;
     private boolean isOpen;
     private Boolean isShiny;
     private Consumer<ServerPlayer> aspectSync;
@@ -85,6 +87,10 @@ public abstract class RaidCrystalBlockEntity extends BlockEntity implements GeoB
     }
 
     public void tick(Level level, BlockPos blockPos, BlockState blockState) {
+        if (!level.isClientSide()) {
+            this.handleDestroyTimer(level, blockPos, blockState);
+        }
+
         if (this.queueFindDimension && this.raidHost != null && level.getServer() != null) {
             ResourceKey<Level> key = ModDimensions.createLevelKey(this.raidHost.toString());
             if (level.getServer().getLevel(key) != null) {
@@ -134,6 +140,29 @@ public abstract class RaidCrystalBlockEntity extends BlockEntity implements GeoB
             level.playSound(null, blockPos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.0f, 1.0f);
             this.soundTicks = 0;
         }
+    }
+
+    private void handleDestroyTimer(Level level, BlockPos blockPos, BlockState blockState) {
+        RaidCycleMode cycleMode = blockState.getValue(RaidCrystalBlock.CYCLE_MODE);
+        if (!cycleMode.isDestroyMode()) {
+            this.destroyAt = 0;
+            return;
+        }
+        if (CobblemonRaidDens.CONFIG.destroy_time <= 0) {
+            this.destroyAt = 0;
+            return;
+        }
+        if (this.raidBoss == null) return;
+
+        if (this.destroyAt == 0) {
+            this.destroyAt = level.getGameTime() + CobblemonRaidDens.CONFIG.destroy_time * 20L;
+            this.setChanged();
+        }
+
+        if (this.isInProgress() || this.queueFindDimension || this.queueClose) return;
+        if (level.getGameTime() < this.destroyAt) return;
+
+        level.setBlock(blockPos, Blocks.AIR.defaultBlockState(), 3);
     }
 
     public void generateRaidBoss(Level level, BlockPos blockPos, BlockState blockState) {
@@ -340,6 +369,14 @@ public abstract class RaidCrystalBlockEntity extends BlockEntity implements GeoB
         return CobblemonRaidDens.CONFIG.reset_time * 20L - (this.getLevel().getGameTime() - this.lastReset);
     }
 
+    public long getTicksUntilDestroy() {
+        if (this.getLevel() == null) return 0;
+        if (!this.getBlockState().getValue(RaidCrystalBlock.CYCLE_MODE).isDestroyMode()) return 0;
+        if (CobblemonRaidDens.CONFIG.destroy_time <= 0) return 0;
+        if (this.destroyAt <= 0) return 0;
+        return this.destroyAt - this.getLevel().getGameTime();
+    }
+
     public boolean isOpen() {
         return this.isOpen;
     }
@@ -438,6 +475,7 @@ public abstract class RaidCrystalBlockEntity extends BlockEntity implements GeoB
         this.clears = compoundTag.getInt("raid_cleared");
         this.lastReset = compoundTag.getLong("last_reset");
         this.inactiveTicks = compoundTag.getInt("raid_inactive_for");
+        this.destroyAt = compoundTag.getLong("destroy_at");
 
         if (compoundTag.contains("uuid")) this.uuid = UUID.fromString(compoundTag.getString("uuid"));
         else this.uuid = UUID.randomUUID();
@@ -468,6 +506,7 @@ public abstract class RaidCrystalBlockEntity extends BlockEntity implements GeoB
         if (this.raidStructure != null) compoundTag.putString("raid_structure", this.raidStructure.toString());
         if (this.isOpen) compoundTag.putBoolean("is_open", true);
         if (this.isShiny != null) compoundTag.putBoolean("is_shiny", this.isShiny);
+        if (this.destroyAt > 0) compoundTag.putLong("destroy_at", this.destroyAt);
     }
 
     public void setRaidBoss(ResourceLocation raidBoss, RandomSource random, long gameTime) {
@@ -475,6 +514,7 @@ public abstract class RaidCrystalBlockEntity extends BlockEntity implements GeoB
         this.resetClears();
         this.inactiveTicks = 0;
         this.lastReset = gameTime;
+        this.destroyAt = 0;
         this.raidBoss = raidBoss;
         if (raidBoss == null) this.raidStructure = null;
         else this.raidStructure = this.getRaidBoss().getRandomDen(random);

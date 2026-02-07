@@ -66,6 +66,8 @@
     "itemgroup.cobblemonraiddens.raid_den_tab": "Raid Dens",
     "jade.cobblemonraiddens.player_count": "%s Inside",
     "jade.cobblemonraiddens.max_catches": "Max Catchable: %s",
+    "jade.cobblemonraiddens.base_catch": "Base Catch: %s%%",
+    "jade.cobblemonraiddens.destroy_in": "Destroy In: %s",
     "jade.cobblemonraiddens.not_catchable": "*Cannot Be Caught",
     "key.cobblemonraiddens.accept": "Accept Shortcut",
     "key.cobblemonraiddens.deny": "Deny Shortcut",

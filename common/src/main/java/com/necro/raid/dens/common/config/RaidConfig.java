@@ -17,12 +17,14 @@ public class RaidConfig implements ConfigData {
     ));
     @Comment("How long in seconds until raid dens reset (Set to -1 for no resets). Default: 7200")
     public int reset_time = 7200;
-    @Comment("Whether the raid boss and raid tier changes between resets (Options: NONE, LOCK_BOTH, LOCK_TIER, LOCK_TYPE, ALL). Default: ALL")
-    public String cycle_mode = "ALL";
+    @Comment("Whether the raid boss and raid tier changes between resets (Options: NONE, BUCKET, LOCK_BOTH, LOCK_TIER, LOCK_TYPE, ALL, DESTROY_BUCKET, DESTROY_LOCK_BOTH, DESTROY_LOCK_TIER, DESTROY_LOCK_TYPE, DESTROY_ALL). Default: DESTROY_ALL")
+    public String cycle_mode = "DESTROY_ALL";
     @Comment("Whether failed raids count towards the max clears. Default: false")
     public boolean max_clears_include_fails = false;
     @Comment("Whether the reward Pokemon attributes (IVs/Shiny/etc.) are synced between all players or rolled individually. Default: false")
     public boolean sync_rewards = false;
+    @Comment("How long in seconds before a DESTROY crystal breaks (Set to -1 for no destruction). Default: 7200")
+    public int destroy_time = 7200;
     @Comment("Capture chance by raid tier name (0-100). Default: {\"TIER_ONE\":45,\"TIER_TWO\":40,\"TIER_THREE\":35,\"TIER_FOUR\":30,\"TIER_FIVE\":25,\"TIER_SIX\":20,\"TIER_SEVEN\":15}")
     public Map<String, Integer> capture_chances = new HashMap<>(Map.of(
         "TIER_ONE", 45,

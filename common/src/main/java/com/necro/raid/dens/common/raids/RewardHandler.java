@@ -75,18 +75,27 @@ public class RewardHandler {
             return;
         }
 
+        ItemStack stack = this.player.getMainHandItem();
+        if (!(stack.getItem() instanceof PokeBallItem pokeBallItem)) {
+            this.player.sendSystemMessage(RaidHelper.getSystemMessage("message.cobblemonraiddens.reward.reward_not_pokeball"));
+            return;
+        }
+
         int roll = this.player.getRandom().nextInt(100);
         if (roll < this.getCaptureChanceFor(this.player.getMainHandItem())) {
-            if (this.givePokemonToPlayer()) {
+            if (this.givePokemonToPlayer(pokeBallItem)) {
+                this.consumeBall(stack);
                 this.player.sendSystemMessage(RaidHelper.getSystemMessage("message.cobblemonraiddens.reward.reward_pokemon"));
             }
             else {
                 this.giveItemToPlayer();
+                this.consumeBall(stack);
                 this.player.sendSystemMessage(RaidHelper.getSystemMessage("message.cobblemonraiddens.reward.reward_item"));
             }
         }
         else {
             this.giveItemToPlayer();
+            this.consumeBall(stack);
             this.player.sendSystemMessage(RaidHelper.getSystemMessage("message.cobblemonraiddens.reward.capture_failed"));
         }
 
@@ -94,12 +103,7 @@ public class RewardHandler {
         RaidHelper.REWARD_QUEUE.remove(this.player.getUUID());
     }
 
-    public boolean givePokemonToPlayer() {
-        if (!(this.player.getMainHandItem().getItem() instanceof PokeBallItem pokeBallItem)) {
-            this.player.sendSystemMessage(RaidHelper.getSystemMessage("message.cobblemonraiddens.reward.reward_not_pokeball"));
-            return false;
-        }
-
+    public boolean givePokemonToPlayer(PokeBallItem pokeBallItem) {
         Pokemon pokemon = this.cachedReward == null ? this.raidBoss.getRewardPokemon(this.player) : this.cachedReward;
         pokemon.setCaughtBall(pokeBallItem.getPokeBall());
 
@@ -107,7 +111,6 @@ public class RewardHandler {
         else if (!this.giveItemToPlayer()) return false;
 
         PlayerExtensionsKt.party(player).add(pokemon);
-        this.player.getMainHandItem().consume(1, this.player);
 
         RaidDenCriteriaTriggers.triggerRaidShiny(this.player, pokemon);
         return true;
@@ -163,6 +166,10 @@ public class RewardHandler {
 
         float modified = modifier.modifyCatchRate(base, this.bossEntity, this.bossPokemon);
         return Mth.clamp(Math.round(modified), 0, 100);
+    }
+
+    private void consumeBall(ItemStack stack) {
+        stack.consume(1, this.player);
     }
 
     private String getBallId(ItemStack stack) {
