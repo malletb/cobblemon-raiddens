@@ -23,6 +23,16 @@ public class RaidConfig implements ConfigData {
     public boolean max_clears_include_fails = false;
     @Comment("Whether the reward Pokemon attributes (IVs/Shiny/etc.) are synced between all players or rolled individually. Default: false")
     public boolean sync_rewards = false;
+    @Comment("Capture chance by raid tier name (0-100). Default: {\"TIER_ONE\":45,\"TIER_TWO\":40,\"TIER_THREE\":35,\"TIER_FOUR\":30,\"TIER_FIVE\":25,\"TIER_SIX\":20,\"TIER_SEVEN\":15}")
+    public Map<String, Integer> capture_chances = new HashMap<>(Map.of(
+        "TIER_ONE", 45,
+        "TIER_TWO", 40,
+        "TIER_THREE", 35,
+        "TIER_FOUR", 30,
+        "TIER_FIVE", 25,
+        "TIER_SIX", 20,
+        "TIER_SEVEN", 15
+    ));
     @Comment("[EXPERIMENTAL] Caches raid dimensions instead of deleting them after a raid battle. Not recommended for large/public servers. Default: false")
     public boolean cache_dimensions = false;
     @Comment("Whether raid crystals can be broken. Default: true")

@@ -62,6 +62,9 @@ public class RaidExitHelper {
         }
 
         RaidDenNetworkMessages.JOIN_RAID.accept(player, false);
+        RaidHelper.removeHost(player.getUUID());
+        RaidHelper.removeParticipant(player.getUUID());
+        RaidHelper.removeRequests(player.getUUID());
     }
 
     private static boolean isAlive(LivingEntity entity) {

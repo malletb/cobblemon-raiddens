@@ -163,6 +163,7 @@ public class RaidHelper extends SavedData {
     public static void commonTick() {
         List<RaidInstance> raids = new ArrayList<>(ACTIVE_RAIDS.values());
         raids.forEach(RaidInstance::tick);
+        REWARD_QUEUE.values().forEach(RewardHandler::tickCaptureChance);
     }
 
     public static Component getSystemMessage(String translatable) {

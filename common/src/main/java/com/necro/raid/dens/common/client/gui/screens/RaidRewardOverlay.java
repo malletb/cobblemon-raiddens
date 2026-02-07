@@ -24,10 +24,16 @@ public class RaidRewardOverlay extends AbstractOverlay {
 
     private final boolean isCatchable;
     private final String pokemon;
+    private int captureChance;
 
-    public RaidRewardOverlay(boolean isCatchable, String pokemon) {
+    public RaidRewardOverlay(boolean isCatchable, String pokemon, int captureChance) {
         this.isCatchable = isCatchable;
         this.pokemon = pokemon;
+        this.captureChance = captureChance;
+    }
+
+    public void setCaptureChance(int captureChance) {
+        this.captureChance = captureChance;
     }
 
     @Override
@@ -57,6 +63,10 @@ public class RaidRewardOverlay extends AbstractOverlay {
         for (FormattedCharSequence text : wrapped) {
             guiGraphics.drawCenteredString(font, text, WIDTH, textY, 16777215);
             textY += font.lineHeight + 1;
+        }
+        if (this.isCatchable) {
+            Component chanceText = Component.translatable("screen.cobblemonraiddens.reward.capture_chance", this.captureChance);
+            guiGraphics.drawCenteredString(font, chanceText, WIDTH, textY + 2, 10197915);
         }
         guiGraphics.pose().popPose();
 

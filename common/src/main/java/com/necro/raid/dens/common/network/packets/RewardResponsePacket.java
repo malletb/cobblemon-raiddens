@@ -37,22 +37,7 @@ public record RewardResponsePacket(boolean catchPokemon) implements CustomPacket
             return;
         }
 
-        if (this.catchPokemon) this.getPokemon(handler, player);
-        else this.getItems(handler, player);
-        handler.giveCurrency();
-    }
-
-    private void getPokemon(RewardHandler handler, ServerPlayer player) {
-        if (handler.givePokemonToPlayer()) {
-            player.sendSystemMessage(RaidHelper.getSystemMessage("message.cobblemonraiddens.reward.reward_pokemon"));
-            RaidHelper.REWARD_QUEUE.remove(player.getUUID());
-        }
-    }
-
-    private void getItems(RewardHandler handler, ServerPlayer player) {
-        if (handler.giveItemToPlayer()) {
-            player.sendSystemMessage(RaidHelper.getSystemMessage("message.cobblemonraiddens.reward.reward_item"));
-            RaidHelper.REWARD_QUEUE.remove(player.getUUID());
-        }
+        if (this.catchPokemon) handler.handleCatchAttempt();
+        else handler.handlePass();
     }
 }

@@ -209,6 +209,7 @@ public class RaidInstance {
 
         if (raidSuccess) this.handleSuccess();
         else this.handleFailed();
+        this.cleanupPlayerState();
     }
 
     private void handleSuccess() {
@@ -241,11 +242,11 @@ public class RaidInstance {
         }
 
         success.forEach(player -> {
-            new RewardHandler(this.raidBoss, player, true, cachedReward).sendRewardMessage();
+            new RewardHandler(this.raidBoss, player, true, cachedReward, this.bossEntity.getPokemon(), this.bossEntity).sendRewardMessage();
             RaidEvents.RAID_END.emit(new RaidEndEvent(player, this.raidBoss, this.bossEntity.getPokemon(), true));
         });
         failed.forEach(player -> {
-            new RewardHandler(this.raidBoss, player, false).sendRewardMessage();
+            new RewardHandler(this.raidBoss, player, false, null, this.bossEntity.getPokemon(), this.bossEntity).sendRewardMessage();
             RaidEvents.RAID_END.emit(new RaidEndEvent(player, this.raidBoss, this.bossEntity.getPokemon(), true));
         });
     }
@@ -255,6 +256,18 @@ public class RaidInstance {
             player.sendSystemMessage(Component.translatable("message.cobblemonraiddens.raid.raid_fail"));
             RaidEvents.RAID_END.emit(new RaidEndEvent(player, this.raidBoss, this.bossEntity.getPokemon(), false));
         });
+    }
+
+    private void cleanupPlayerState() {
+        Set<UUID> players = new HashSet<>();
+        this.activePlayers.forEach(player -> players.add(player.getUUID()));
+        players.addAll(this.failedPlayers);
+        if (players.isEmpty()) return;
+
+        RaidHelper.finishRaid(players);
+        players.forEach(RaidHelper::removeParticipant);
+        players.forEach(RaidHelper::removeHost);
+        players.forEach(RaidHelper::removeRequests);
     }
 
     public RaidBoss getRaidBoss() {

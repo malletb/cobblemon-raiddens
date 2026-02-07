@@ -99,8 +99,10 @@ public class CobblemonRaidDensFabric implements ModInitializer {
             NetworkMessages.sendPacketToPlayer(player, new JoinRaidPacket(isJoining));
         RaidDenNetworkMessages.REQUEST_PACKET = (player, name) ->
             NetworkMessages.sendPacketToPlayer(player, new RequestPacket(name));
-        RaidDenNetworkMessages.REWARD_PACKET = (player, isCatchable, pokemon) ->
-            NetworkMessages.sendPacketToPlayer(player, new RewardPacket(isCatchable, pokemon));
+        RaidDenNetworkMessages.REWARD_PACKET = (player, packet) ->
+            NetworkMessages.sendPacketToPlayer(player, packet);
+        RaidDenNetworkMessages.CAPTURE_CHANCE = (player, chance) ->
+            NetworkMessages.sendPacketToPlayer(player, new CaptureChancePacket(chance));
         RaidDenNetworkMessages.RESIZE = (level, entity, scale) ->
             NetworkMessages.sendPacketToLevel(level, new ResizePacket(entity.getId(), scale));
         RaidDenNetworkMessages.RAID_ASPECT = (player, entity) ->
